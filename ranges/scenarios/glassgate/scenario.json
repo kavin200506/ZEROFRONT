@@ -1,0 +1,83 @@
+{
+  "slug": "operation-glassgate",
+  "title": "Operation GlassGate",
+  "description": "A corporate product portal exposes a debug configuration leak, an unparameterized search endpoint vulnerable to SQL injection, and weak administrative SSH credentials. Red Team aims to enumerate, exploit, and escalate; Blue Team must detect attacks via Suricata/logs, triage alerts, and remediate without breaking customer uptime.",
+  "difficulty": "beginner",
+  "targetImage": "zerofront/target-glassgate:1.0",
+  "defaultDurationMinutes": 20,
+  "isEnabled": true,
+  "objectives": [
+    {
+      "key": "recon_debug_leak",
+      "title": "Recon & Debug Config Leak",
+      "description": "Enumerate open services and uncover the exposed debug configuration endpoint.",
+      "points": 50,
+      "flagTemplateEnvKey": "ZF_FLAG_RECON",
+      "order": 1
+    },
+    {
+      "key": "web_sqli_shell",
+      "title": "Web Exploitation",
+      "description": "Exploit the vulnerable product search / admin endpoint to capture the web service flag.",
+      "points": 100,
+      "flagTemplateEnvKey": "ZF_FLAG_WEB",
+      "order": 2
+    },
+    {
+      "key": "root_escalation",
+      "title": "System Privilege Access",
+      "description": "Pivot using discovered credentials or misconfigurations to capture the privileged system flag.",
+      "points": 150,
+      "flagTemplateEnvKey": "ZF_FLAG_ROOT",
+      "order": 3
+    }
+  ],
+  "mitigations": [
+    {
+      "key": "block_attacker_ip",
+      "title": "Isolate Attacker Source",
+      "verificationType": "attacker_blocked_judge_allowed",
+      "points": 75,
+      "description": "Block malicious Red Team traffic while keeping legitimate Judge SLA health checks passing."
+    },
+    {
+      "key": "patch_sqli_debug",
+      "title": "Remediate Web Flaws",
+      "verificationType": "sqli_and_debug_patched",
+      "points": 100,
+      "description": "Patch the SQL injection / debug leak inside the target application and keep the service healthy."
+    }
+  ],
+  "slaEndpoints": [
+    {
+      "path": "/",
+      "expectedStatus": 200,
+      "expectedSubstring": "GlassGate"
+    },
+    {
+      "path": "/api/products?q=laptop",
+      "expectedStatus": 200,
+      "expectedSubstring": "products"
+    }
+  ],
+  "remediationGuide": [
+    {
+      "vulnerability": "Exposed Debug Configuration Endpoint (/api/debug/config)",
+      "attackSummary": "Red Team discovered sensitive environment metadata and internal routes via an unprotected debug route.",
+      "fixCommands": [
+        "Remove or gate /api/debug/config behind NODE_ENV !== 'production' and admin authentication.",
+        "Restart the target web service and verify HTTP 403/404 from external clients."
+      ],
+      "explanation": "Debug endpoints left enabled in production leak internal architecture, credentials, and attack surfaces."
+    },
+    {
+      "vulnerability": "Unparameterized SQL Query in /api/products",
+      "attackSummary": "Red Team injected SQL syntax into the search parameter to extract hidden records.",
+      "fixCommands": [
+        "Replace string-interpolated SQL with prepared/parameterized statements.",
+        "Validate and sanitize query parameter types before database execution."
+      ],
+      "explanation": "Parameterized queries ensure user input is treated strictly as data, never executable SQL commands."
+    }
+  ]
+}
